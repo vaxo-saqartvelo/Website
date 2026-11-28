@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hello Everyone</title>
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(to right, #ffffff 50%, #000000 50%);
+      font-family: system-ui, -apple-system, sans-serif;
+      position: relative;
+    }
+
+    /* Login screen (shown first) */
+    #login-screen {
+      position: fixed;
+      inset: 0;
+      background: #f0f0f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .login-box {
+      background: white;
+      padding: 40px 50px;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+
+    .login-box h2 {
+      margin-bottom: 8px;
+      font-size: 24px;
+    }
+
+    .login-box p {
+      color: #666;
+      margin-bottom: 28px;
+    }
+
+    /* The real Google button will be rendered here */
+    #google-btn {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Main content (hidden until login) */
+    #main-content {
+      display: none;
+    }
+
+    h1 {
+      font-size: 4rem;
+      color: #ffffff;
+      mix-blend-mode: difference;
+      text-align: center;
+    }
+
+    .user-info {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0,0,0,0.65);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 40px;
+      font-size: 14px;
+    }
+
+    .user-info img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN (shown first) -->
+  <div id="login-screen">
+    <div class="login-box">
+      <h2>Sign in</h2>
+      <p>Continue with your Google account</p>
+      <div id="google-btn"></div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT (shown after login) -->
+  <div id="main-content">
+    <div class="user-info" id="user-info"></div>
+    <h1>hello everyone</h1>
+  </div>
+
+  <script>
+    const CLIENT_ID = "15523106956-1bobagvh1v8hk8d8pq5bsqjbvm8fcvj4.apps.googleusercontent.com";
+
+    function decodeJwtPayload(token) {
+      const base64Url = token.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split("")
+          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      return JSON.parse(jsonPayload);
+    }
+
+    function handleCredentialResponse(response) {
+      const payload = decodeJwtPayload(response.credential);
+
+      document.getElementById("login-screen").style.display = "none";
+      document.getElementById("main-content").style.display = "block";
+
+      const userInfo = document.getElementById("user-info");
+      const img = document.createElement("img");
+      img.src = payload.picture || "";
+      img.alt = "avatar";
+
+      const span = document.createElement("span");
+      span.textContent = payload.name || payload.email || "User";
+
+      userInfo.replaceChildren(img, span);
+    }
+
+    function initGoogleSignIn() {
+      if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+        setTimeout(initGoogleSignIn, 100);
+        return;
+      }
+
+      google.accounts.id.initialize({
+        client_id: CLIENT_ID,
+        callback: handleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: false
+      });
+
+      google.accounts.id.renderButton(
+        document.getElementById("google-btn"),
+        {
+          theme: "outline",
+          size: "large",
+          text: "continue_with",
+          shape: "rectangular",
+          logo_alignment: "left"
+        }
+      );
+    }
+
+    window.addEventListener("DOMContentLoaded", initGoogleSignIn);
+  </script>
+</body>
+</html>
