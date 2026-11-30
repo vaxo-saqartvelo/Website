@@ -161,6 +161,7 @@
       border-radius: 14px;
       padding: 16px;
       margin-bottom: 12px;
+      position: relative;
     }
 
     .announcement-card .meta {
@@ -189,6 +190,23 @@
       font-size: 0.95rem;
       line-height: 1.45;
       white-space: pre-wrap;
+    }
+
+    .announcement-card .delete-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .announcement-card .delete-btn:hover {
+      border-color: var(--danger);
+      color: var(--danger);
     }
 
     .empty-state {
@@ -442,8 +460,20 @@
       min-width: 56px;
     }
     .nav-item .icon {
-      font-size: 1.45rem;
-      line-height: 1;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-item .icon svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .nav-item.active {
       color: var(--accent);
@@ -579,26 +609,51 @@
     <!-- BOTTOM NAV -->
     <nav class="bottom-nav">
       <button class="nav-item active" data-screen="home" onclick="switchScreen('home')">
-        <span class="icon">🏠</span>
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+        </span>
         <span>Home</span>
       </button>
       <button class="nav-item" data-screen="search" onclick="switchScreen('search')">
-        <span class="icon">🔍</span>
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
+        </span>
         <span>Search</span>
       </button>
       <button class="nav-item" data-screen="chats" onclick="switchScreen('chats')">
-        <span class="icon">✈️</span>
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </span>
         <span>Chats</span>
       </button>
       <button class="nav-item" data-screen="announcements" onclick="switchScreen('announcements')">
-        <span class="icon">📢</span>
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><path d="M3 11v2a9 9 0 0 0 9 9h1"/><path d="M12 3v18"/><path d="M12 8a4 4 0 0 1 4 4v1"/><path d="M16 12h5l-1.5 3.5L22 19"/></svg>
+        </span>
         <span>Announce</span>
       </button>
       <button class="nav-item" data-screen="profile" onclick="switchScreen('profile')">
-        <span class="icon">👤</span>
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+        </span>
         <span>Profile</span>
       </button>
     </nav>
+  </div>
+
+  <!-- PASSWORD MODAL (used for both new & delete) -->
+  <div class="modal-overlay" id="password-modal">
+    <div class="modal">
+      <h3 id="password-modal-title">Enter password</h3>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password-input" placeholder="Enter password" autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closePasswordModal()">Cancel</button>
+        <button class="btn" onclick="submitPassword()">Continue</button>
+      </div>
+    </div>
   </div>
 
   <!-- NEW ANNOUNCEMENT MODAL -->
@@ -628,6 +683,11 @@
     let allUsers = [];
     let announcements = [];
     let chats = {};
+
+    // Password gates
+    const CREATE_PASSWORDS = ["Coffee-Run-99", "Green-Door-42", ".!?"];
+    const DELETE_PASSWORDS = ["Delete-Message-55", "Delete-Messgae-88", ".!?"];
+    let pendingAction = null; // { type: "create" } or { type: "delete", id: "..." }
 
     const KEYS = {
       users: "app_users",
@@ -811,7 +871,7 @@
 
       list.innerHTML = others.map(u => `
         <div class="user-list-item" onclick="openChat('${u.id}')">
-          <img src="\( {u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22> \){(u.name||'?')[0]}</text></svg>'">
+          <img src="${u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22>${(u.name||'?')[0]}</text></svg>'">
           <div class="info">
             <div class="name">${escapeHtml(u.name)}</div>
             <div class="username">@${escapeHtml(u.username || "user")}</div>
@@ -880,6 +940,10 @@
       if (e.key === "Enter" && document.getElementById("chat-view").classList.contains("open")) {
         if (document.activeElement === document.getElementById("chat-input")) sendMessage();
       }
+      // Also allow Enter in password modal
+      if (e.key === "Enter" && document.getElementById("password-modal").classList.contains("open")) {
+        if (document.activeElement === document.getElementById("password-input")) submitPassword();
+      }
     });
 
     function renderAnnouncements(list = announcements) {
@@ -892,6 +956,7 @@
       const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
       container.innerHTML = sorted.map(a => `
         <div class="announcement-card">
+          <button class="delete-btn" onclick="requestDeleteAnnouncement('${a.id}')">Delete</button>
           <div class="meta">
             <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
             <div>
@@ -905,11 +970,55 @@
       `).join("");
     }
 
+    // ---------- Password gate ----------
+    function openPasswordModal(title) {
+      document.getElementById("password-modal-title").textContent = title;
+      document.getElementById("password-input").value = "";
+      document.getElementById("password-modal").classList.add("open");
+      setTimeout(() => document.getElementById("password-input").focus(), 50);
+    }
+
+    function closePasswordModal() {
+      document.getElementById("password-modal").classList.remove("open");
+      pendingAction = null;
+    }
+
+    function submitPassword() {
+      const pw = document.getElementById("password-input").value;
+      if (!pendingAction) return;
+
+      if (pendingAction.type === "create") {
+        if (CREATE_PASSWORDS.includes(pw)) {
+          closePasswordModal();
+          // open the real announcement form
+          document.getElementById("ann-title").value = "";
+          document.getElementById("ann-body").value = "";
+          document.getElementById("announcement-modal").classList.add("open");
+          document.getElementById("ann-title").focus();
+        } else {
+          alert("Incorrect password.");
+        }
+      } else if (pendingAction.type === "delete") {
+        if (DELETE_PASSWORDS.includes(pw)) {
+          const id = pendingAction.id;
+          closePasswordModal();
+          announcements = announcements.filter(a => a.id !== id);
+          saveAnnouncements();
+          renderAnnouncements();
+        } else {
+          alert("Incorrect password.");
+        }
+      }
+    }
+
     function openNewAnnouncement() {
-      document.getElementById("ann-title").value = "";
-      document.getElementById("ann-body").value = "";
-      document.getElementById("announcement-modal").classList.add("open");
-      document.getElementById("ann-title").focus();
+      pendingAction = { type: "create" };
+      openPasswordModal("Enter password to create announcement");
+    }
+
+    function requestDeleteAnnouncement(id) {
+      pendingAction = { type: "delete", id };
+      openPasswordModal("Enter password to delete announcement");
     }
 
     function closeAnnouncementModal() {
