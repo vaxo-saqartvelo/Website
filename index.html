@@ -2,199 +2,488 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in & Register</title>
-
-  <!-- Google Identity Services -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hello Everyone</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    :root {
+      --bg: #1a1a1a;
+      --surface: #242424;
+      --surface2: #2e2e2e;
+      --border: #3a3a3a;
+      --text: #f0f0f0;
+      --muted: #a0a0a0;
+      --accent: #4a9eff;
+      --danger: #ff5c5c;
     }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
       height: 100vh;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
       display: flex;
-      justify-content: center;
-      align-items: center;
-      background: linear-gradient(to right, #ffffff 50%, #000000 50%);
-      font-family: system-ui, -apple-system, sans-serif;
-      position: relative;
+      flex-direction: column;
     }
 
-    /* Login screen (shown first) */
+    /* ---------- LOGIN ---------- */
     #login-screen {
       position: fixed;
       inset: 0;
-      background: #f0f0f0;
+      background: #111;
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 100;
+      z-index: 200;
     }
 
     .login-box {
-      background: white;
-      padding: 40px 50px;
-      border-radius: 16px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      background: var(--surface);
+      padding: 40px 36px;
+      border-radius: 20px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.45);
       text-align: center;
+      width: min(360px, 90vw);
     }
 
-    .login-box h2 {
-      margin-bottom: 8px;
-      font-size: 24px;
-    }
+    .login-box h2 { font-size: 1.6rem; margin-bottom: 6px; }
+    .login-box p { color: var(--muted); margin-bottom: 28px; font-size: 0.95rem; }
+    #google-btn { display: flex; justify-content: center; }
 
-    .login-box p {
-      color: #666;
-      margin-bottom: 28px;
-    }
-
-    /* The real Google button will be rendered here */
-    #google-btn {
-      display: flex;
-      justify-content: center;
-    }
-
-    /* Main content (hidden until login) */
-    #main-content {
+    /* ---------- APP SHELL ---------- */
+    #app {
       display: none;
+      flex-direction: column;
+      height: 100%;
       width: 100%;
-      max-width: 480px;
-      padding: 20px;
     }
 
-    .user-info {
-      position: absolute;
-      top: 20px;
-      right: 20px;
+    .top-bar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: rgba(0,0,0,0.65);
-      color: white;
-      padding: 8px 16px;
-      border-radius: 40px;
-      font-size: 14px;
-      z-index: 10;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
     }
 
-    .user-info img {
+    .top-bar h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface2);
+      padding: 4px 12px 4px 4px;
+      border-radius: 40px;
+      font-size: 13px;
+    }
+
+    .user-pill img {
       width: 28px;
       height: 28px;
       border-radius: 50%;
+      object-fit: cover;
     }
 
-    /* Registration form */
-    .register-box {
-      background: white;
-      padding: 36px 40px;
-      border-radius: 16px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-      width: 100%;
+    .screens {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
     }
 
-    .register-box h2 {
-      margin-bottom: 24px;
-      font-size: 22px;
+    .screen {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 20px 16px 100px;
+      display: none;
+      background: var(--bg);
+    }
+
+    .screen.active { display: block; }
+
+    /* HOME – black placeholder */
+    #screen-home {
+      background: #000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #screen-home.active { display: flex; }
+    #screen-home p { color: #444; font-size: 1.1rem; }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .section-header h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { opacity: 0.8; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-danger { background: var(--danger); }
+
+    .announcement-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .announcement-card .meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .announcement-card .meta img {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+    }
+
+    .announcement-card .title {
+      font-weight: 600;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .announcement-card .body {
+      color: #ccc;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .empty-state {
       text-align: center;
+      color: var(--muted);
+      padding: 60px 20px;
+      font-size: 0.95rem;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .search-box input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+
+    .user-list-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .user-list-item:hover { background: var(--surface2); }
+
+    .user-list-item img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .user-list-item .info .name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    .user-list-item .info .username {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    #chat-view {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      z-index: 50;
+    }
+    #chat-view.open { display: flex; }
+
+    .chat-header {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .chat-header .back {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.4rem;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .chat-header .partner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .chat-header .partner img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .msg.mine {
+      align-self: flex-end;
+      background: var(--accent);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.theirs {
+      align-self: flex-start;
+      background: var(--surface2);
+      border-bottom-left-radius: 4px;
+    }
+    .msg .time {
+      font-size: 11px;
+      opacity: 0.7;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .chat-input-row input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 12px 18px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .chat-input-row button {
+      background: var(--accent);
+      border: none;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      color: white;
+      font-size: 1.2rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .profile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .profile-card img {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      object-fit: cover;
+      margin-bottom: 14px;
+      border: 3px solid var(--border);
+    }
+    .profile-card .name {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .profile-card .email {
+      color: var(--muted);
+      font-size: 0.9rem;
     }
 
     .form-group {
       margin-bottom: 18px;
     }
-
     .form-group label {
       display: block;
+      font-size: 13px;
+      color: var(--muted);
       margin-bottom: 6px;
-      font-weight: 500;
-      font-size: 14px;
-      color: #333;
     }
-
-    .form-group input[type="text"],
-    .form-group input[type="number"] {
+    .form-group input, .form-group textarea {
       width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #ccc;
-      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text);
       font-size: 15px;
       outline: none;
-      transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group textarea:focus {
+      border-color: var(--accent);
+    }
+    .form-group input[readonly] {
+      opacity: 0.7;
+      cursor: default;
     }
 
-    .form-group input[type="text"]:focus,
-    .form-group input[type="number"]:focus {
-      border-color: #4285f4;
-    }
-
-    .hint {
-      font-size: 12px;
-      color: #666;
-      margin-top: 4px;
-    }
-
-    .error {
-      font-size: 12px;
-      color: #d93025;
-      margin-top: 4px;
-      display: none;
-    }
-
-    .gender-options {
+    .profile-actions {
       display: flex;
-      gap: 24px;
-      margin-top: 4px;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
     }
 
-    .gender-options label {
+    .bottom-nav {
+      height: 64px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
       display: flex;
+      justify-content: space-around;
       align-items: center;
-      gap: 6px;
-      font-weight: 400;
-      cursor: pointer;
+      flex-shrink: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      z-index: 40;
     }
 
-    button[type="submit"] {
-      width: 100%;
-      margin-top: 10px;
-      padding: 12px;
-      background: #4285f4;
-      color: white;
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background: none;
       border: none;
-      border-radius: 8px;
-      font-size: 16px;
-      font-weight: 500;
+      color: var(--muted);
+      font-size: 11px;
       cursor: pointer;
-      transition: background 0.2s;
+      padding: 6px 10px;
+      border-radius: 12px;
+      transition: color 0.15s;
+      min-width: 56px;
+    }
+    .nav-item .icon {
+      font-size: 1.45rem;
+      line-height: 1;
+    }
+    .nav-item.active {
+      color: var(--accent);
     }
 
-    button[type="submit"]:hover {
-      background: #3367d6;
-    }
-
-    #success-message {
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
       display: none;
-      text-align: center;
-      padding: 40px 20px;
-      background: white;
-      border-radius: 16px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 20px;
     }
+    .modal-overlay.open { display: flex; }
 
-    #success-message h2 {
-      color: #188038;
-      margin-bottom: 12px;
+    .modal {
+      background: var(--surface);
+      border-radius: 18px;
+      width: min(400px, 100%);
+      padding: 24px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .modal h3 {
+      margin-bottom: 18px;
+      font-size: 1.2rem;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 20px;
     }
   </style>
 </head>
 <body>
 
-  <!-- LOGIN SCREEN (shown first) -->
+  <!-- LOGIN -->
   <div id="login-screen">
     <div class="login-box">
       <h2>Sign in</h2>
@@ -203,187 +492,535 @@
     </div>
   </div>
 
-  <!-- MAIN CONTENT (shown after login) -->
-  <div id="main-content">
-    <div class="user-info" id="user-info"></div>
-
-    <!-- Registration form -->
-    <div class="register-box" id="register-box">
-      <h2>Complete your registration</h2>
-
-      <form id="register-form" novalidate>
-        <div class="form-group">
-          <label for="name">Name</label>
-          <input type="text" id="name" name="name" maxlength="10" placeholder="Max 10 characters" required>
-          <div class="hint">Maximum 10 characters</div>
-        </div>
-
-        <div class="form-group">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" minlength="4" maxlength="7" placeholder="4–7 chars + . ! $ or •" required>
-          <div class="hint">4–7 characters and must include at least one of: . ! $ •</div>
-          <div class="error" id="username-error">Username must be 4–7 characters and contain at least one of: . ! $ •</div>
-        </div>
-
-        <div class="form-group">
-          <label for="age">Age</label>
-          <input type="number" id="age" name="age" min="1" max="120" placeholder="Your age" required>
-        </div>
-
-        <div class="form-group">
-          <label>Gender</label>
-          <div class="gender-options">
-            <label>
-              <input type="radio" name="gender" value="Boy" required>
-              Boy
-            </label>
-            <label>
-              <input type="radio" name="gender" value="Girl">
-              Girl
-            </label>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="hear-about">How did you hear about us?</label>
-          <input type="text" id="hear-about" name="hear-about" placeholder="e.g. Friend, social media, etc." required>
-        </div>
-
-        <button type="submit">Register</button>
-      </form>
+  <!-- APP -->
+  <div id="app">
+    <div class="top-bar">
+      <h1 id="screen-title">Home</h1>
+      <div class="user-pill" id="user-pill"></div>
     </div>
 
-    <!-- Success message (hidden initially) -->
-    <div id="success-message">
-      <h2>Registration successful!</h2>
-      <p id="success-details"></p>
+    <div class="screens">
+      <!-- HOME -->
+      <div class="screen" id="screen-home">
+        <p>Home screen (black placeholder)</p>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="screen" id="screen-search">
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="Search announcements…" autocomplete="off">
+          <button class="btn" onclick="runSearch()">Search</button>
+        </div>
+        <div id="search-results"></div>
+      </div>
+
+      <!-- CHATS -->
+      <div class="screen" id="screen-chats">
+        <div class="section-header">
+          <h2>People</h2>
+        </div>
+        <div id="users-list"></div>
+      </div>
+
+      <!-- ANNOUNCEMENTS -->
+      <div class="screen" id="screen-announcements">
+        <div class="section-header">
+          <h2>Announcements</h2>
+          <button class="btn" onclick="openNewAnnouncement()">+ New</button>
+        </div>
+        <div id="announcements-list"></div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="screen" id="screen-profile">
+        <div class="profile-card" id="profile-card"></div>
+
+        <div class="form-group">
+          <label>Display name</label>
+          <input type="text" id="prof-name">
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="prof-username" placeholder="@username">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="prof-email" readonly>
+        </div>
+        <div class="form-group">
+          <label>Password / Security note</label>
+          <input type="text" id="prof-password" placeholder="Not set (Google sign-in)">
+        </div>
+        <div class="form-group">
+          <label>Bio</label>
+          <textarea id="prof-bio" rows="3" placeholder="Tell others about yourself"></textarea>
+        </div>
+
+        <div class="profile-actions">
+          <button class="btn" onclick="saveProfile()">Save changes</button>
+          <button class="btn btn-ghost" onclick="logout()">Sign out</button>
+        </div>
+      </div>
+
+      <!-- CHAT VIEW -->
+      <div id="chat-view">
+        <div class="chat-header">
+          <button class="back" onclick="closeChat()">←</button>
+          <div class="partner" id="chat-partner"></div>
+        </div>
+        <div class="messages" id="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="Type a message…" autocomplete="off">
+          <button onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM NAV -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-screen="home" onclick="switchScreen('home')">
+        <span class="icon">🏠</span>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-screen="search" onclick="switchScreen('search')">
+        <span class="icon">🔍</span>
+        <span>Search</span>
+      </button>
+      <button class="nav-item" data-screen="chats" onclick="switchScreen('chats')">
+        <span class="icon">✈️</span>
+        <span>Chats</span>
+      </button>
+      <button class="nav-item" data-screen="announcements" onclick="switchScreen('announcements')">
+        <span class="icon">📢</span>
+        <span>Announce</span>
+      </button>
+      <button class="nav-item" data-screen="profile" onclick="switchScreen('profile')">
+        <span class="icon">👤</span>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- NEW ANNOUNCEMENT MODAL -->
+  <div class="modal-overlay" id="announcement-modal">
+    <div class="modal">
+      <h3>New Announcement</h3>
+      <div class="form-group">
+        <label>Title</label>
+        <input type="text" id="ann-title" placeholder="Title">
+      </div>
+      <div class="form-group">
+        <label>Message</label>
+        <textarea id="ann-body" rows="4" placeholder="Write your announcement…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeAnnouncementModal()">Cancel</button>
+        <button class="btn" onclick="postAnnouncement()">Post</button>
+      </div>
     </div>
   </div>
 
   <script>
     const CLIENT_ID = "15523106956-1bobagvh1v8hk8d8pq5bsqjbvm8fcvj4.apps.googleusercontent.com";
 
+    let currentUser = null;
+    let currentChatPartner = null;
+    let allUsers = [];
+    let announcements = [];
+    let chats = {};
+
+    const KEYS = {
+      users: "app_users",
+      announcements: "app_announcements",
+      chats: "app_chats",
+      session: "app_session"
+    };
+
+    function loadData() {
+      try {
+        allUsers = JSON.parse(localStorage.getItem(KEYS.users) || "[]");
+        announcements = JSON.parse(localStorage.getItem(KEYS.announcements) || "[]");
+        chats = JSON.parse(localStorage.getItem(KEYS.chats) || "{}");
+      } catch (e) {
+        allUsers = [];
+        announcements = [];
+        chats = {};
+      }
+    }
+
+    function saveUsers() { localStorage.setItem(KEYS.users, JSON.stringify(allUsers)); }
+    function saveAnnouncements() { localStorage.setItem(KEYS.announcements, JSON.stringify(announcements)); }
+    function saveChats() { localStorage.setItem(KEYS.chats, JSON.stringify(chats)); }
+
+    function chatKey(a, b) { return [a, b].sort().join("_"); }
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+    function timeAgo(ts) {
+      const s = Math.floor((Date.now() - ts) / 1000);
+      if (s < 60) return "just now";
+      if (s < 3600) return Math.floor(s / 60) + "m ago";
+      if (s < 86400) return Math.floor(s / 3600) + "h ago";
+      return new Date(ts).toLocaleDateString();
+    }
+
     function decodeJwtPayload(token) {
       const base64Url = token.split(".")[1];
       const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
       const jsonPayload = decodeURIComponent(
-        atob(base64)
-          .split("")
-          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
+        atob(base64).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")
       );
       return JSON.parse(jsonPayload);
     }
 
     function handleCredentialResponse(response) {
       const payload = decodeJwtPayload(response.credential);
+      const googleId = payload.sub;
+
+      let user = allUsers.find(u => u.id === googleId);
+      if (!user) {
+        user = {
+          id: googleId,
+          name: payload.name || "User",
+          email: payload.email || "",
+          picture: payload.picture || "",
+          username: (payload.email || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, ""),
+          bio: "",
+          passwordNote: "Signed in with Google"
+        };
+        allUsers.push(user);
+        saveUsers();
+      } else {
+        user.picture = payload.picture || user.picture;
+        user.name = payload.name || user.name;
+        user.email = payload.email || user.email;
+        saveUsers();
+      }
+
+      currentUser = user;
+      localStorage.setItem(KEYS.session, JSON.stringify({ id: user.id }));
 
       document.getElementById("login-screen").style.display = "none";
-      document.getElementById("main-content").style.display = "block";
+      document.getElementById("app").style.display = "flex";
+      renderUserPill();
+      switchScreen("home");
+      renderUsersList();
+      renderAnnouncements();
+      loadProfileForm();
+    }
 
-      const userInfo = document.getElementById("user-info");
-      const img = document.createElement("img");
-      img.src = payload.picture || "";
-      img.alt = "avatar";
+    function restoreSession() {
+      loadData();
+      const raw = localStorage.getItem(KEYS.session);
+      if (!raw) return;
+      try {
+        const { id } = JSON.parse(raw);
+        const user = allUsers.find(u => u.id === id);
+        if (user) {
+          currentUser = user;
+          document.getElementById("login-screen").style.display = "none";
+          document.getElementById("app").style.display = "flex";
+          renderUserPill();
+          switchScreen("home");
+          renderUsersList();
+          renderAnnouncements();
+          loadProfileForm();
+        }
+      } catch (e) {}
+    }
 
-      const span = document.createElement("span");
-      span.textContent = payload.name || payload.email || "User";
-
-      userInfo.replaceChildren(img, span);
+    function logout() {
+      localStorage.removeItem(KEYS.session);
+      currentUser = null;
+      document.getElementById("app").style.display = "none";
+      document.getElementById("login-screen").style.display = "flex";
+      initGoogleSignIn();
     }
 
     function initGoogleSignIn() {
       if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-        setTimeout(initGoogleSignIn, 100);
+        setTimeout(initGoogleSignIn, 120);
         return;
       }
-
       google.accounts.id.initialize({
         client_id: CLIENT_ID,
         callback: handleCredentialResponse,
         auto_select: false,
         cancel_on_tap_outside: false
       });
-
-      google.accounts.id.renderButton(
-        document.getElementById("google-btn"),
-        {
-          theme: "outline",
-          size: "large",
-          text: "continue_with",
-          shape: "rectangular",
-          logo_alignment: "left"
-        }
-      );
+      const btn = document.getElementById("google-btn");
+      btn.innerHTML = "";
+      google.accounts.id.renderButton(btn, {
+        theme: "filled_black",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "left"
+      });
     }
 
-    // Username validation: 4-7 chars + at least one of . ! $ •
-    function isValidUsername(username) {
-      if (username.length < 4 || username.length > 7) return false;
-      return /[.!$•]/.test(username);
+    const titles = {
+      home: "Home",
+      search: "Search",
+      chats: "Chats",
+      announcements: "Announcements",
+      profile: "Profile"
+    };
+
+    function switchScreen(name) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById("screen-" + name).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(n => {
+        n.classList.toggle("active", n.dataset.screen === name);
+      });
+      document.getElementById("screen-title").textContent = titles[name] || name;
+
+      if (name === "chats") renderUsersList();
+      if (name === "announcements") renderAnnouncements();
+      if (name === "search") {
+        document.getElementById("search-input").value = "";
+        document.getElementById("search-results").innerHTML = "";
+      }
+      if (name === "profile") loadProfileForm();
     }
 
-    document.getElementById("register-form").addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      const name = document.getElementById("name").value.trim();
-      const username = document.getElementById("username").value.trim();
-      const age = document.getElementById("age").value;
-      const gender = document.querySelector('input[name="gender"]:checked');
-      const hearAbout = document.getElementById("hear-about").value.trim();
-      const usernameError = document.getElementById("username-error");
-
-      // Clear previous error
-      usernameError.style.display = "none";
-
-      // Validate username strictly
-      if (!isValidUsername(username)) {
-        usernameError.style.display = "block";
-        return; // block registration
-      }
-
-      // Basic checks for other fields
-      if (!name || name.length > 10) {
-        alert("Name is required and must be at most 10 characters.");
-        return;
-      }
-      if (!age || age < 1) {
-        alert("Please enter a valid age.");
-        return;
-      }
-      if (!gender) {
-        alert("Please select a gender.");
-        return;
-      }
-      if (!hearAbout) {
-        alert("Please tell us how you heard about us.");
-        return;
-      }
-
-      // Success – hide form, show confirmation
-      document.getElementById("register-box").style.display = "none";
-      const successMsg = document.getElementById("success-message");
-      successMsg.style.display = "block";
-      document.getElementById("success-details").innerHTML = `
-        <strong>Name:</strong> ${name}<br>
-        <strong>Username:</strong> ${username}<br>
-        <strong>Age:</strong> ${age}<br>
-        <strong>Gender:</strong> ${gender.value}<br>
-        <strong>Heard about us:</strong> ${hearAbout}
+    function renderUserPill() {
+      const pill = document.getElementById("user-pill");
+      if (!currentUser) return;
+      pill.innerHTML = `
+        <img src="${currentUser.picture || ""}" alt="" onerror="this.style.display='none'">
+        <span>${escapeHtml(currentUser.name)}</span>
       `;
-    });
+    }
 
-    // Live feedback while typing username
-    document.getElementById("username").addEventListener("input", function () {
-      const usernameError = document.getElementById("username-error");
-      if (this.value && !isValidUsername(this.value.trim())) {
-        usernameError.style.display = "block";
-      } else {
-        usernameError.style.display = "none";
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderUsersList() {
+      const list = document.getElementById("users-list");
+      const others = allUsers.filter(u => u.id !== currentUser.id);
+
+      if (others.length === 0) {
+        list.innerHTML = `<div class="empty-state">No other registered users yet.<br>Share the app so people can sign in.</div>`;
+        return;
+      }
+
+      list.innerHTML = others.map(u => `
+        <div class="user-list-item" onclick="openChat('${u.id}')">
+          <img src="\( {u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22> \){(u.name||'?')[0]}</text></svg>'">
+          <div class="info">
+            <div class="name">${escapeHtml(u.name)}</div>
+            <div class="username">@${escapeHtml(u.username || "user")}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openChat(partnerId) {
+      const partner = allUsers.find(u => u.id === partnerId);
+      if (!partner) return;
+      currentChatPartner = partner;
+
+      document.getElementById("chat-partner").innerHTML = `
+        <img src="${partner.picture || ""}" alt="" onerror="this.style.display='none'">
+        <div>
+          <div style="font-weight:600">${escapeHtml(partner.name)}</div>
+          <div style="font-size:12px;color:var(--muted)">@${escapeHtml(partner.username || "user")}</div>
+        </div>
+      `;
+
+      renderMessages();
+      document.getElementById("chat-view").classList.add("open");
+      document.getElementById("chat-input").value = "";
+      document.getElementById("chat-input").focus();
+    }
+
+    function closeChat() {
+      document.getElementById("chat-view").classList.remove("open");
+      currentChatPartner = null;
+    }
+
+    function renderMessages() {
+      if (!currentChatPartner) return;
+      const key = chatKey(currentUser.id, currentChatPartner.id);
+      const msgs = chats[key] || [];
+      const container = document.getElementById("chat-messages");
+
+      container.innerHTML = msgs.map(m => {
+        const mine = m.from === currentUser.id;
+        return `
+          <div class="msg ${mine ? "mine" : "theirs"}">
+            ${escapeHtml(m.text)}
+            <div class="time">${timeAgo(m.time)}</div>
+          </div>
+        `;
+      }).join("");
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text || !currentChatPartner) return;
+
+      const key = chatKey(currentUser.id, currentChatPartner.id);
+      if (!chats[key]) chats[key] = [];
+      chats[key].push({ from: currentUser.id, text, time: Date.now() });
+      saveChats();
+      input.value = "";
+      renderMessages();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && document.getElementById("chat-view").classList.contains("open")) {
+        if (document.activeElement === document.getElementById("chat-input")) sendMessage();
       }
     });
 
-    window.addEventListener("DOMContentLoaded", initGoogleSignIn);
+    function renderAnnouncements(list = announcements) {
+      const container = document.getElementById("announcements-list");
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">No announcements yet.<br>Be the first to post one!</div>`;
+        return;
+      }
+
+      const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
+      container.innerHTML = sorted.map(a => `
+        <div class="announcement-card">
+          <div class="meta">
+            <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
+            <div>
+              <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
+              <div>${timeAgo(a.createdAt)}</div>
+            </div>
+          </div>
+          <div class="title">${escapeHtml(a.title)}</div>
+          <div class="body">${escapeHtml(a.body)}</div>
+        </div>
+      `).join("");
+    }
+
+    function openNewAnnouncement() {
+      document.getElementById("ann-title").value = "";
+      document.getElementById("ann-body").value = "";
+      document.getElementById("announcement-modal").classList.add("open");
+      document.getElementById("ann-title").focus();
+    }
+
+    function closeAnnouncementModal() {
+      document.getElementById("announcement-modal").classList.remove("open");
+    }
+
+    function postAnnouncement() {
+      const title = document.getElementById("ann-title").value.trim();
+      const body = document.getElementById("ann-body").value.trim();
+      if (!title || !body) {
+        alert("Please fill in both title and message.");
+        return;
+      }
+
+      announcements.push({
+        id: uid(),
+        title,
+        body,
+        authorId: currentUser.id,
+        authorName: currentUser.name,
+        authorPic: currentUser.picture,
+        createdAt: Date.now()
+      });
+      saveAnnouncements();
+      closeAnnouncementModal();
+      renderAnnouncements();
+    }
+
+    function runSearch() {
+      const q = document.getElementById("search-input").value.trim().toLowerCase();
+      const resultsEl = document.getElementById("search-results");
+
+      if (!q) {
+        resultsEl.innerHTML = `<div class="empty-state">Type something to search announcements.</div>`;
+        return;
+      }
+
+      const matched = announcements.filter(a =>
+        a.title.toLowerCase().includes(q) ||
+        a.body.toLowerCase().includes(q) ||
+        a.authorName.toLowerCase().includes(q)
+      );
+
+      if (matched.length === 0) {
+        resultsEl.innerHTML = `<div class="empty-state">No announcements match “${escapeHtml(q)}”.</div>`;
+        return;
+      }
+
+      const sorted = [...matched].sort((a, b) => b.createdAt - a.createdAt);
+      resultsEl.innerHTML = sorted.map(a => `
+        <div class="announcement-card">
+          <div class="meta">
+            <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
+            <div>
+              <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
+              <div>${timeAgo(a.createdAt)}</div>
+            </div>
+          </div>
+          <div class="title">${escapeHtml(a.title)}</div>
+          <div class="body">${escapeHtml(a.body)}</div>
+        </div>
+      `).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const input = document.getElementById("search-input");
+      if (input) {
+        input.addEventListener("input", () => {
+          if (input.value.trim().length >= 2) runSearch();
+          else if (input.value.trim().length === 0) {
+            document.getElementById("search-results").innerHTML = "";
+          }
+        });
+      }
+    });
+
+    function loadProfileForm() {
+      if (!currentUser) return;
+      document.getElementById("profile-card").innerHTML = `
+        <img src="${currentUser.picture || ""}" alt="" onerror="this.style.display='none'">
+        <div class="name">${escapeHtml(currentUser.name)}</div>
+        <div class="email">${escapeHtml(currentUser.email)}</div>
+      `;
+      document.getElementById("prof-name").value = currentUser.name || "";
+      document.getElementById("prof-username").value = currentUser.username || "";
+      document.getElementById("prof-email").value = currentUser.email || "";
+      document.getElementById("prof-password").value = currentUser.passwordNote || "Signed in with Google";
+      document.getElementById("prof-bio").value = currentUser.bio || "";
+    }
+
+    function saveProfile() {
+      if (!currentUser) return;
+      currentUser.name = document.getElementById("prof-name").value.trim() || currentUser.name;
+      currentUser.username = document.getElementById("prof-username").value.trim().replace(/^@/, "") || currentUser.username;
+      currentUser.passwordNote = document.getElementById("prof-password").value.trim() || currentUser.passwordNote;
+      currentUser.bio = document.getElementById("prof-bio").value.trim();
+
+      const idx = allUsers.findIndex(u => u.id === currentUser.id);
+      if (idx !== -1) allUsers[idx] = currentUser;
+      saveUsers();
+
+      renderUserPill();
+      loadProfileForm();
+      alert("Profile saved.");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadData();
+      restoreSession();
+      initGoogleSignIn();
+    });
   </script>
 </body>
 </html>
