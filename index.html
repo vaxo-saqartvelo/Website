@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hello Everyone</title>
+  <title>Sign in & Register</title>
 
   <!-- Google Identity Services -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -63,13 +63,9 @@
     /* Main content (hidden until login) */
     #main-content {
       display: none;
-    }
-
-    h1 {
-      font-size: 4rem;
-      color: #ffffff;
-      mix-blend-mode: difference;
-      text-align: center;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
     }
 
     .user-info {
@@ -84,12 +80,115 @@
       padding: 8px 16px;
       border-radius: 40px;
       font-size: 14px;
+      z-index: 10;
     }
 
     .user-info img {
       width: 28px;
       height: 28px;
       border-radius: 50%;
+    }
+
+    /* Registration form */
+    .register-box {
+      background: white;
+      padding: 36px 40px;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+      width: 100%;
+    }
+
+    .register-box h2 {
+      margin-bottom: 24px;
+      font-size: 22px;
+      text-align: center;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+      font-size: 14px;
+      color: #333;
+    }
+
+    .form-group input[type="text"],
+    .form-group input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input[type="text"]:focus,
+    .form-group input[type="number"]:focus {
+      border-color: #4285f4;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    .error {
+      font-size: 12px;
+      color: #d93025;
+      margin-top: 4px;
+      display: none;
+    }
+
+    .gender-options {
+      display: flex;
+      gap: 24px;
+      margin-top: 4px;
+    }
+
+    .gender-options label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 400;
+      cursor: pointer;
+    }
+
+    button[type="submit"] {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      background: #4285f4;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button[type="submit"]:hover {
+      background: #3367d6;
+    }
+
+    #success-message {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    }
+
+    #success-message h2 {
+      color: #188038;
+      margin-bottom: 12px;
     }
   </style>
 </head>
@@ -107,7 +206,58 @@
   <!-- MAIN CONTENT (shown after login) -->
   <div id="main-content">
     <div class="user-info" id="user-info"></div>
-    <h1>hello everyone</h1>
+
+    <!-- Registration form -->
+    <div class="register-box" id="register-box">
+      <h2>Complete your registration</h2>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input type="text" id="name" name="name" maxlength="10" placeholder="Max 10 characters" required>
+          <div class="hint">Maximum 10 characters</div>
+        </div>
+
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" minlength="4" maxlength="7" placeholder="4–7 chars + . ! $ or •" required>
+          <div class="hint">4–7 characters and must include at least one of: . ! $ •</div>
+          <div class="error" id="username-error">Username must be 4–7 characters and contain at least one of: . ! $ •</div>
+        </div>
+
+        <div class="form-group">
+          <label for="age">Age</label>
+          <input type="number" id="age" name="age" min="1" max="120" placeholder="Your age" required>
+        </div>
+
+        <div class="form-group">
+          <label>Gender</label>
+          <div class="gender-options">
+            <label>
+              <input type="radio" name="gender" value="Boy" required>
+              Boy
+            </label>
+            <label>
+              <input type="radio" name="gender" value="Girl">
+              Girl
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="hear-about">How did you hear about us?</label>
+          <input type="text" id="hear-about" name="hear-about" placeholder="e.g. Friend, social media, etc." required>
+        </div>
+
+        <button type="submit">Register</button>
+      </form>
+    </div>
+
+    <!-- Success message (hidden initially) -->
+    <div id="success-message">
+      <h2>Registration successful!</h2>
+      <p id="success-details"></p>
+    </div>
   </div>
 
   <script>
@@ -166,6 +316,72 @@
         }
       );
     }
+
+    // Username validation: 4-7 chars + at least one of . ! $ •
+    function isValidUsername(username) {
+      if (username.length < 4 || username.length > 7) return false;
+      return /[.!$•]/.test(username);
+    }
+
+    document.getElementById("register-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const name = document.getElementById("name").value.trim();
+      const username = document.getElementById("username").value.trim();
+      const age = document.getElementById("age").value;
+      const gender = document.querySelector('input[name="gender"]:checked');
+      const hearAbout = document.getElementById("hear-about").value.trim();
+      const usernameError = document.getElementById("username-error");
+
+      // Clear previous error
+      usernameError.style.display = "none";
+
+      // Validate username strictly
+      if (!isValidUsername(username)) {
+        usernameError.style.display = "block";
+        return; // block registration
+      }
+
+      // Basic checks for other fields
+      if (!name || name.length > 10) {
+        alert("Name is required and must be at most 10 characters.");
+        return;
+      }
+      if (!age || age < 1) {
+        alert("Please enter a valid age.");
+        return;
+      }
+      if (!gender) {
+        alert("Please select a gender.");
+        return;
+      }
+      if (!hearAbout) {
+        alert("Please tell us how you heard about us.");
+        return;
+      }
+
+      // Success – hide form, show confirmation
+      document.getElementById("register-box").style.display = "none";
+      const successMsg = document.getElementById("success-message");
+      successMsg.style.display = "block";
+      document.getElementById("success-details").innerHTML = `
+        <strong>Name:</strong> ${name}<br>
+        <strong>Username:</strong> ${username}<br>
+        <strong>Age:</strong> ${age}<br>
+        <strong>Gender:</strong> ${gender.value}<br>
+        <strong>Heard about us:</strong> ${hearAbout}
+      `;
+    });
+
+    // Live feedback while typing username
+    document.getElementById("username").addEventListener("input", function () {
+      const usernameError = document.getElementById("username-error");
+      if (this.value && !isValidUsername(this.value.trim())) {
+        usernameError.style.display = "block";
+      } else {
+        usernameError.style.display = "none";
+      }
+    });
 
     window.addEventListener("DOMContentLoaded", initGoogleSignIn);
   </script>
