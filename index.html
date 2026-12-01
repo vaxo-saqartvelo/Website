@@ -30,7 +30,6 @@
       flex-direction: column;
     }
 
-    /* ---------- LOGIN ---------- */
     #login-screen {
       position: fixed;
       inset: 0;
@@ -54,7 +53,6 @@
     .login-box p { color: var(--muted); margin-bottom: 28px; font-size: 0.95rem; }
     #google-btn { display: flex; justify-content: center; }
 
-    /* ---------- APP SHELL ---------- */
     #app {
       display: none;
       flex-direction: column;
@@ -112,16 +110,6 @@
     }
 
     .screen.active { display: block; }
-
-    /* HOME – black placeholder */
-    #screen-home {
-      background: #000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-    #screen-home.active { display: flex; }
-    #screen-home p { color: #444; font-size: 1.1rem; }
 
     .section-header {
       display: flex;
@@ -219,7 +207,7 @@
     .search-box {
       display: flex;
       gap: 10px;
-      margin-bottom: 20px;
+      margin-bottom: 14px;
     }
 
     .search-box input {
@@ -233,6 +221,27 @@
       outline: none;
     }
     .search-box input:focus { border-color: var(--accent); }
+
+    .search-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .search-tabs button {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .search-tabs button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
 
     .user-list-item {
       display: flex;
@@ -513,7 +522,6 @@
 </head>
 <body>
 
-  <!-- LOGIN -->
   <div id="login-screen">
     <div class="login-box">
       <h2>Sign in</h2>
@@ -522,7 +530,6 @@
     </div>
   </div>
 
-  <!-- APP -->
   <div id="app">
     <div class="top-bar">
       <h1 id="screen-title">Home</h1>
@@ -530,16 +537,23 @@
     </div>
 
     <div class="screens">
-      <!-- HOME -->
+      <!-- HOME = announcements feed -->
       <div class="screen" id="screen-home">
-        <p>Home screen (black placeholder)</p>
+        <div class="section-header">
+          <h2>Latest</h2>
+        </div>
+        <div id="home-announcements"></div>
       </div>
 
       <!-- SEARCH -->
       <div class="screen" id="screen-search">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="Search announcements…" autocomplete="off">
+          <input type="text" id="search-input" placeholder="Search…" autocomplete="off">
           <button class="btn" onclick="runSearch()">Search</button>
+        </div>
+        <div class="search-tabs">
+          <button class="active" data-mode="announcements" onclick="setSearchMode('announcements')">Announcements</button>
+          <button data-mode="people" onclick="setSearchMode('people')">People</button>
         </div>
         <div id="search-results"></div>
       </div>
@@ -570,8 +584,8 @@
           <input type="text" id="prof-name">
         </div>
         <div class="form-group">
-          <label>Username</label>
-          <input type="text" id="prof-username" placeholder="@username">
+          <label>Username (3–8 characters)</label>
+          <input type="text" id="prof-username" placeholder="@username" maxlength="8">
         </div>
         <div class="form-group">
           <label>Email</label>
@@ -606,7 +620,6 @@
       </div>
     </div>
 
-    <!-- BOTTOM NAV -->
     <nav class="bottom-nav">
       <button class="nav-item active" data-screen="home" onclick="switchScreen('home')">
         <span class="icon">
@@ -641,21 +654,6 @@
     </nav>
   </div>
 
-  <!-- PASSWORD MODAL (used for both new & delete) -->
-  <div class="modal-overlay" id="password-modal">
-    <div class="modal">
-      <h3 id="password-modal-title">Enter password</h3>
-      <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="password-input" placeholder="Enter password" autocomplete="off">
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closePasswordModal()">Cancel</button>
-        <button class="btn" onclick="submitPassword()">Continue</button>
-      </div>
-    </div>
-  </div>
-
   <!-- NEW ANNOUNCEMENT MODAL -->
   <div class="modal-overlay" id="announcement-modal">
     <div class="modal">
@@ -676,6 +674,9 @@
   </div>
 
   <script>
+    // Your Cloudflare Worker
+    const API = "https://hello-everyone-api.kyk45mhnpm.workers.dev";
+
     const CLIENT_ID = "15523106956-1bobagvh1v8hk8d8pq5bsqjbvm8fcvj4.apps.googleusercontent.com";
 
     let currentUser = null;
@@ -683,34 +684,55 @@
     let allUsers = [];
     let announcements = [];
     let chats = {};
-
-    // Password gates
-    const CREATE_PASSWORDS = ["Coffee-Run-99", "Green-Door-42", ".!?"];
-    const DELETE_PASSWORDS = ["Delete-Message-55", "Delete-Messgae-88", ".!?"];
-    let pendingAction = null; // { type: "create" } or { type: "delete", id: "..." }
+    let searchMode = "announcements";
 
     const KEYS = {
-      users: "app_users",
-      announcements: "app_announcements",
       chats: "app_chats",
       session: "app_session"
     };
 
-    function loadData() {
+    // ---------- API helpers ----------
+    async function apiGet(path) {
+      const res = await fetch(API + path);
+      if (!res.ok) throw new Error("Network error");
+      return res.json();
+    }
+    async function apiPost(path, body) {
+      const res = await fetch(API + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error("Network error");
+      return res.json();
+    }
+    async function apiDelete(path) {
+      const res = await fetch(API + path, { method: "DELETE" });
+      if (!res.ok) throw new Error("Network error");
+      return res.json();
+    }
+
+    async function loadCloudData() {
       try {
-        allUsers = JSON.parse(localStorage.getItem(KEYS.users) || "[]");
-        announcements = JSON.parse(localStorage.getItem(KEYS.announcements) || "[]");
-        chats = JSON.parse(localStorage.getItem(KEYS.chats) || "{}");
+        allUsers = await apiGet("/users");
+        announcements = await apiGet("/announcements");
       } catch (e) {
+        console.error(e);
         allUsers = [];
         announcements = [];
-        chats = {};
       }
     }
 
-    function saveUsers() { localStorage.setItem(KEYS.users, JSON.stringify(allUsers)); }
-    function saveAnnouncements() { localStorage.setItem(KEYS.announcements, JSON.stringify(announcements)); }
-    function saveChats() { localStorage.setItem(KEYS.chats, JSON.stringify(chats)); }
+    function loadLocalChats() {
+      try {
+        chats = JSON.parse(localStorage.getItem(KEYS.chats) || "{}");
+      } catch (e) {
+        chats = {};
+      }
+    }
+    function saveChats() {
+      localStorage.setItem(KEYS.chats, JSON.stringify(chats));
+    }
 
     function chatKey(a, b) { return [a, b].sort().join("_"); }
     function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -732,28 +754,43 @@
       return JSON.parse(jsonPayload);
     }
 
-    function handleCredentialResponse(response) {
+    function makeUniqueUsername(base) {
+      let name = base.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
+      if (name.length < 3) name = (name + "user").slice(0, 8);
+      let candidate = name;
+      let i = 1;
+      while (allUsers.some(u => u.username === candidate)) {
+        const suffix = String(i++);
+        candidate = name.slice(0, 8 - suffix.length) + suffix;
+      }
+      return candidate;
+    }
+
+    async function handleCredentialResponse(response) {
       const payload = decodeJwtPayload(response.credential);
       const googleId = payload.sub;
 
+      await loadCloudData();
+
       let user = allUsers.find(u => u.id === googleId);
       if (!user) {
+        const base = (payload.email || "user").split("@")[0];
         user = {
           id: googleId,
           name: payload.name || "User",
           email: payload.email || "",
           picture: payload.picture || "",
-          username: (payload.email || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, ""),
+          username: makeUniqueUsername(base),
           bio: "",
           passwordNote: "Signed in with Google"
         };
         allUsers.push(user);
-        saveUsers();
+        await apiPost("/users", user);
       } else {
         user.picture = payload.picture || user.picture;
         user.name = payload.name || user.name;
         user.email = payload.email || user.email;
-        saveUsers();
+        await apiPost("/users", user);
       }
 
       currentUser = user;
@@ -765,15 +802,17 @@
       switchScreen("home");
       renderUsersList();
       renderAnnouncements();
+      renderHomeAnnouncements();
       loadProfileForm();
     }
 
-    function restoreSession() {
-      loadData();
+    async function restoreSession() {
+      loadLocalChats();
       const raw = localStorage.getItem(KEYS.session);
       if (!raw) return;
       try {
         const { id } = JSON.parse(raw);
+        await loadCloudData();
         const user = allUsers.find(u => u.id === id);
         if (user) {
           currentUser = user;
@@ -783,6 +822,7 @@
           switchScreen("home");
           renderUsersList();
           renderAnnouncements();
+          renderHomeAnnouncements();
           loadProfileForm();
         }
       } catch (e) {}
@@ -836,6 +876,7 @@
 
       if (name === "chats") renderUsersList();
       if (name === "announcements") renderAnnouncements();
+      if (name === "home") renderHomeAnnouncements();
       if (name === "search") {
         document.getElementById("search-input").value = "";
         document.getElementById("search-results").innerHTML = "";
@@ -940,92 +981,55 @@
       if (e.key === "Enter" && document.getElementById("chat-view").classList.contains("open")) {
         if (document.activeElement === document.getElementById("chat-input")) sendMessage();
       }
-      // Also allow Enter in password modal
-      if (e.key === "Enter" && document.getElementById("password-modal").classList.contains("open")) {
-        if (document.activeElement === document.getElementById("password-input")) submitPassword();
-      }
     });
 
-    function renderAnnouncements(list = announcements) {
-      const container = document.getElementById("announcements-list");
+    function renderAnnouncementCards(list, containerId, showDelete = true) {
+      const container = document.getElementById(containerId);
       if (list.length === 0) {
         container.innerHTML = `<div class="empty-state">No announcements yet.<br>Be the first to post one!</div>`;
         return;
       }
 
       const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
-      container.innerHTML = sorted.map(a => `
-        <div class="announcement-card">
-          <button class="delete-btn" onclick="requestDeleteAnnouncement('${a.id}')">Delete</button>
-          <div class="meta">
-            <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
-            <div>
-              <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
-              <div>${timeAgo(a.createdAt)}</div>
+      container.innerHTML = sorted.map(a => {
+        const canDelete = showDelete && currentUser && a.authorId === currentUser.id;
+        return `
+          <div class="announcement-card">
+            ${canDelete ? `<button class="delete-btn" onclick="deleteAnnouncement('${a.id}')">Delete</button>` : ""}
+            <div class="meta">
+              <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
+              <div>
+                <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
+                <div>${timeAgo(a.createdAt)}</div>
+              </div>
             </div>
+            <div class="title">${escapeHtml(a.title)}</div>
+            <div class="body">${escapeHtml(a.body)}</div>
           </div>
-          <div class="title">${escapeHtml(a.title)}</div>
-          <div class="body">${escapeHtml(a.body)}</div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
-    // ---------- Password gate ----------
-    function openPasswordModal(title) {
-      document.getElementById("password-modal-title").textContent = title;
-      document.getElementById("password-input").value = "";
-      document.getElementById("password-modal").classList.add("open");
-      setTimeout(() => document.getElementById("password-input").focus(), 50);
+    function renderAnnouncements() {
+      renderAnnouncementCards(announcements, "announcements-list", true);
     }
 
-    function closePasswordModal() {
-      document.getElementById("password-modal").classList.remove("open");
-      pendingAction = null;
-    }
-
-    function submitPassword() {
-      const pw = document.getElementById("password-input").value;
-      if (!pendingAction) return;
-
-      if (pendingAction.type === "create") {
-        if (CREATE_PASSWORDS.includes(pw)) {
-          closePasswordModal();
-          // open the real announcement form
-          document.getElementById("ann-title").value = "";
-          document.getElementById("ann-body").value = "";
-          document.getElementById("announcement-modal").classList.add("open");
-          document.getElementById("ann-title").focus();
-        } else {
-          alert("Incorrect password.");
-        }
-      } else if (pendingAction.type === "delete") {
-        if (DELETE_PASSWORDS.includes(pw)) {
-          const id = pendingAction.id;
-          closePasswordModal();
-          announcements = announcements.filter(a => a.id !== id);
-          saveAnnouncements();
-          renderAnnouncements();
-        } else {
-          alert("Incorrect password.");
-        }
-      }
+    function renderHomeAnnouncements() {
+      renderAnnouncementCards(announcements, "home-announcements", false);
     }
 
     function openNewAnnouncement() {
-      pendingAction = { type: "create" };
-      openPasswordModal("Enter password to create announcement");
-    }
-
-    function requestDeleteAnnouncement(id) {
-      pendingAction = { type: "delete", id };
-      openPasswordModal("Enter password to delete announcement");
+      document.getElementById("ann-title").value = "";
+      document.getElementById("ann-body").value = "";
+      document.getElementById("announcement-modal").classList.add("open");
+      document.getElementById("ann-title").focus();
     }
 
     function closeAnnouncementModal() {
       document.getElementById("announcement-modal").classList.remove("open");
     }
 
-    function postAnnouncement() {
+    async function postAnnouncement() {
       const title = document.getElementById("ann-title").value.trim();
       const body = document.getElementById("ann-body").value.trim();
       if (!title || !body) {
@@ -1033,7 +1037,7 @@
         return;
       }
 
-      announcements.push({
+      const ann = {
         id: uid(),
         title,
         body,
@@ -1041,10 +1045,38 @@
         authorName: currentUser.name,
         authorPic: currentUser.picture,
         createdAt: Date.now()
+      };
+
+      try {
+        await apiPost("/announcements", ann);
+        announcements.push(ann);
+        closeAnnouncementModal();
+        renderAnnouncements();
+        renderHomeAnnouncements();
+      } catch (e) {
+        alert("Failed to post. Check your internet / Worker.");
+      }
+    }
+
+    async function deleteAnnouncement(id) {
+      if (!confirm("Delete this announcement?")) return;
+      try {
+        await apiDelete("/announcements/" + id);
+        announcements = announcements.filter(a => a.id !== id);
+        renderAnnouncements();
+        renderHomeAnnouncements();
+      } catch (e) {
+        alert("Failed to delete.");
+      }
+    }
+
+    // ---------- Search ----------
+    function setSearchMode(mode) {
+      searchMode = mode;
+      document.querySelectorAll(".search-tabs button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
       });
-      saveAnnouncements();
-      closeAnnouncementModal();
-      renderAnnouncements();
+      runSearch();
     }
 
     function runSearch() {
@@ -1052,35 +1084,61 @@
       const resultsEl = document.getElementById("search-results");
 
       if (!q) {
-        resultsEl.innerHTML = `<div class="empty-state">Type something to search announcements.</div>`;
+        resultsEl.innerHTML = `<div class="empty-state">Type something to search.</div>`;
         return;
       }
 
-      const matched = announcements.filter(a =>
-        a.title.toLowerCase().includes(q) ||
-        a.body.toLowerCase().includes(q) ||
-        a.authorName.toLowerCase().includes(q)
-      );
+      if (searchMode === "announcements") {
+        const matched = announcements.filter(a =>
+          a.title.toLowerCase().includes(q) ||
+          a.body.toLowerCase().includes(q) ||
+          a.authorName.toLowerCase().includes(q)
+        );
 
-      if (matched.length === 0) {
-        resultsEl.innerHTML = `<div class="empty-state">No announcements match “${escapeHtml(q)}”.</div>`;
-        return;
-      }
+        if (matched.length === 0) {
+          resultsEl.innerHTML = `<div class="empty-state">No announcements match “${escapeHtml(q)}”.</div>`;
+          return;
+        }
 
-      const sorted = [...matched].sort((a, b) => b.createdAt - a.createdAt);
-      resultsEl.innerHTML = sorted.map(a => `
-        <div class="announcement-card">
-          <div class="meta">
-            <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
-            <div>
-              <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
-              <div>${timeAgo(a.createdAt)}</div>
+        const sorted = [...matched].sort((a, b) => b.createdAt - a.createdAt);
+        resultsEl.innerHTML = sorted.map(a => `
+          <div class="announcement-card">
+            <div class="meta">
+              <img src="${a.authorPic || ""}" alt="" onerror="this.style.display='none'">
+              <div>
+                <strong style="color:var(--text)">${escapeHtml(a.authorName)}</strong>
+                <div>${timeAgo(a.createdAt)}</div>
+              </div>
+            </div>
+            <div class="title">${escapeHtml(a.title)}</div>
+            <div class="body">${escapeHtml(a.body)}</div>
+          </div>
+        `).join("");
+      } else {
+        // People search
+        const matched = allUsers.filter(u =>
+          u.id !== currentUser.id &&
+          (
+            (u.username || "").toLowerCase().includes(q) ||
+            (u.name || "").toLowerCase().includes(q)
+          )
+        );
+
+        if (matched.length === 0) {
+          resultsEl.innerHTML = `<div class="empty-state">No people match “${escapeHtml(q)}”.</div>`;
+          return;
+        }
+
+        resultsEl.innerHTML = matched.map(u => `
+          <div class="user-list-item" onclick="openChat('${u.id}')">
+            <img src="${u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22>${(u.name||'?')[0]}</text></svg>'">
+            <div class="info">
+              <div class="name">${escapeHtml(u.name)}</div>
+              <div class="username">@${escapeHtml(u.username || "user")}</div>
             </div>
           </div>
-          <div class="title">${escapeHtml(a.title)}</div>
-          <div class="body">${escapeHtml(a.body)}</div>
-        </div>
-      `).join("");
+        `).join("");
+      }
     }
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -1109,24 +1167,52 @@
       document.getElementById("prof-bio").value = currentUser.bio || "";
     }
 
-    function saveProfile() {
+    async function saveProfile() {
       if (!currentUser) return;
-      currentUser.name = document.getElementById("prof-name").value.trim() || currentUser.name;
-      currentUser.username = document.getElementById("prof-username").value.trim().replace(/^@/, "") || currentUser.username;
-      currentUser.passwordNote = document.getElementById("prof-password").value.trim() || currentUser.passwordNote;
-      currentUser.bio = document.getElementById("prof-bio").value.trim();
 
-      const idx = allUsers.findIndex(u => u.id === currentUser.id);
-      if (idx !== -1) allUsers[idx] = currentUser;
-      saveUsers();
+      const newName = document.getElementById("prof-name").value.trim() || currentUser.name;
+      let newUsername = document.getElementById("prof-username").value.trim().replace(/^@/, "").toLowerCase();
+      const newBio = document.getElementById("prof-bio").value.trim();
+      const newNote = document.getElementById("prof-password").value.trim() || currentUser.passwordNote;
 
-      renderUserPill();
-      loadProfileForm();
-      alert("Profile saved.");
+      // Username validation
+      if (newUsername.length < 3 || newUsername.length > 8) {
+        alert("Username must be between 3 and 8 characters.");
+        return;
+      }
+      if (!/^[a-z0-9_]+$/.test(newUsername)) {
+        alert("Username can only contain letters, numbers and underscore.");
+        return;
+      }
+
+      // Check uniqueness
+      const taken = allUsers.some(u => u.id !== currentUser.id && u.username === newUsername);
+      if (taken) {
+        alert("This username is already taken. Choose another one.");
+        return;
+      }
+
+      currentUser.name = newName;
+      currentUser.username = newUsername;
+      currentUser.bio = newBio;
+      currentUser.passwordNote = newNote;
+
+      try {
+        await apiPost("/users", currentUser);
+        // update local list
+        const idx = allUsers.findIndex(u => u.id === currentUser.id);
+        if (idx !== -1) allUsers[idx] = currentUser;
+
+        renderUserPill();
+        loadProfileForm();
+        alert("Profile saved.");
+      } catch (e) {
+        alert("Failed to save profile.");
+      }
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      loadData();
+      loadLocalChats();
       restoreSession();
       initGoogleSignIn();
     });
