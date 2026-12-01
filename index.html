@@ -69,6 +69,13 @@
       justify-content: space-between;
       padding: 0 16px;
       flex-shrink: 0;
+      gap: 10px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .top-bar h1 {
@@ -76,6 +83,17 @@
       font-weight: 600;
       letter-spacing: -0.02em;
     }
+
+    .code-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .code-btn:hover { color: var(--text); }
 
     .user-pill {
       display: flex;
@@ -262,8 +280,13 @@
       height: 44px;
       border-radius: 50%;
       object-fit: cover;
+      flex-shrink: 0;
     }
 
+    .user-list-item .info {
+      flex: 1;
+      min-width: 0;
+    }
     .user-list-item .info .name {
       font-weight: 600;
       font-size: 1rem;
@@ -272,6 +295,14 @@
       font-size: 13px;
       color: var(--muted);
       margin-top: 2px;
+    }
+    .user-list-item .info .last-msg {
+      font-size: 13px;
+      color: #888;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #chat-view {
@@ -402,9 +433,9 @@
       font-weight: 600;
       margin-bottom: 4px;
     }
-    .profile-card .email {
+    .profile-card .username {
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.95rem;
     }
 
     .form-group {
@@ -518,6 +549,43 @@
       justify-content: flex-end;
       margin-top: 20px;
     }
+
+    /* Admin pages */
+    #admin-users, #admin-chats {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      z-index: 60;
+      overflow-y: auto;
+      padding: 20px 16px 100px;
+    }
+    #admin-users.open, #admin-chats.open { display: block; }
+
+    .admin-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .admin-header h2 { font-size: 1.25rem; }
+    .admin-back {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    .admin-user-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .admin-user-card .name { font-weight: 600; margin-bottom: 4px; }
+    .admin-user-card .meta { font-size: 13px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -532,15 +600,19 @@
 
   <div id="app">
     <div class="top-bar">
-      <h1 id="screen-title">Home</h1>
+      <div class="top-left">
+        <h1 id="screen-title">Home</h1>
+        <button class="code-btn" onclick="openCodeModal()">Code</button>
+      </div>
       <div class="user-pill" id="user-pill"></div>
     </div>
 
     <div class="screens">
-      <!-- HOME = announcements feed -->
+      <!-- HOME -->
       <div class="screen" id="screen-home">
         <div class="section-header">
           <h2>Latest</h2>
+          <button class="btn" onclick="openNewAnnouncement()">+ New</button>
         </div>
         <div id="home-announcements"></div>
       </div>
@@ -561,7 +633,7 @@
       <!-- CHATS -->
       <div class="screen" id="screen-chats">
         <div class="section-header">
-          <h2>People</h2>
+          <h2>Chats</h2>
         </div>
         <div id="users-list"></div>
       </div>
@@ -618,6 +690,33 @@
           <button onclick="sendMessage()">➤</button>
         </div>
       </div>
+
+      <!-- ADMIN: All users + emails -->
+      <div id="admin-users">
+        <div class="admin-header">
+          <button class="admin-back" onclick="closeAdmin()">←</button>
+          <h2>All Users (Founder)</h2>
+        </div>
+        <div id="admin-users-list"></div>
+      </div>
+
+      <!-- ADMIN: View any chat -->
+      <div id="admin-chats">
+        <div class="admin-header">
+          <button class="admin-back" onclick="closeAdmin()">←</button>
+          <h2>View Chat (Founder)</h2>
+        </div>
+        <div class="form-group">
+          <label>First username</label>
+          <input type="text" id="admin-user1" placeholder="username1">
+        </div>
+        <div class="form-group">
+          <label>Second username</label>
+          <input type="text" id="admin-user2" placeholder="username2">
+        </div>
+        <button class="btn" onclick="loadAdminChat()" style="width:100%;margin-bottom:20px;">Show conversation</button>
+        <div id="admin-chat-messages"></div>
+      </div>
     </div>
 
     <nav class="bottom-nav">
@@ -654,6 +753,21 @@
     </nav>
   </div>
 
+  <!-- CODE MODAL -->
+  <div class="modal-overlay" id="code-modal">
+    <div class="modal">
+      <h3>Enter Code</h3>
+      <div class="form-group">
+        <label>Code</label>
+        <input type="password" id="code-input" placeholder="Enter code" autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeCodeModal()">Cancel</button>
+        <button class="btn" onclick="submitCode()">Open</button>
+      </div>
+    </div>
+  </div>
+
   <!-- NEW ANNOUNCEMENT MODAL -->
   <div class="modal-overlay" id="announcement-modal">
     <div class="modal">
@@ -674,9 +788,7 @@
   </div>
 
   <script>
-    // Your Cloudflare Worker
     const API = "https://hello-everyone-api.kyk45mhnpm.workers.dev";
-
     const CLIENT_ID = "15523106956-1bobagvh1v8hk8d8pq5bsqjbvm8fcvj4.apps.googleusercontent.com";
 
     let currentUser = null;
@@ -691,7 +803,6 @@
       session: "app_session"
     };
 
-    // ---------- API helpers ----------
     async function apiGet(path) {
       const res = await fetch(API + path);
       if (!res.ok) throw new Error("Network error");
@@ -901,6 +1012,13 @@
         .replace(/"/g, "&quot;");
     }
 
+    function getLastMessage(partnerId) {
+      const key = chatKey(currentUser.id, partnerId);
+      const msgs = chats[key] || [];
+      if (msgs.length === 0) return null;
+      return msgs[msgs.length - 1];
+    }
+
     function renderUsersList() {
       const list = document.getElementById("users-list");
       const others = allUsers.filter(u => u.id !== currentUser.id);
@@ -910,15 +1028,29 @@
         return;
       }
 
-      list.innerHTML = others.map(u => `
-        <div class="user-list-item" onclick="openChat('${u.id}')">
-          <img src="${u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22>${(u.name||'?')[0]}</text></svg>'">
-          <div class="info">
-            <div class="name">${escapeHtml(u.name)}</div>
-            <div class="username">@${escapeHtml(u.username || "user")}</div>
+      // Sort by last message time (most recent first)
+      const sorted = [...others].sort((a, b) => {
+        const la = getLastMessage(a.id);
+        const lb = getLastMessage(b.id);
+        const ta = la ? la.time : 0;
+        const tb = lb ? lb.time : 0;
+        return tb - ta;
+      });
+
+      list.innerHTML = sorted.map(u => {
+        const last = getLastMessage(u.id);
+        const lastText = last ? escapeHtml(last.text) : "No messages yet";
+        return `
+          <div class="user-list-item" onclick="openChat('${u.id}')">
+            <img src="${u.picture || ""}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23333%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2258%22 font-size=%2240%22 text-anchor=%22middle%22 fill=%22%23aaa%22>${(u.name||'?')[0]}</text></svg>'">
+            <div class="info">
+              <div class="name">${escapeHtml(u.name)}</div>
+              <div class="username">@${escapeHtml(u.username || "user")}</div>
+              <div class="last-msg">${lastText}</div>
+            </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function openChat(partnerId) {
@@ -943,6 +1075,7 @@
     function closeChat() {
       document.getElementById("chat-view").classList.remove("open");
       currentChatPartner = null;
+      renderUsersList(); // refresh list so order updates
     }
 
     function renderMessages() {
@@ -975,11 +1108,15 @@
       saveChats();
       input.value = "";
       renderMessages();
+      // list will update when closing chat
     }
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && document.getElementById("chat-view").classList.contains("open")) {
         if (document.activeElement === document.getElementById("chat-input")) sendMessage();
+      }
+      if (e.key === "Enter" && document.getElementById("code-modal").classList.contains("open")) {
+        if (document.activeElement === document.getElementById("code-input")) submitCode();
       }
     });
 
@@ -1070,7 +1207,6 @@
       }
     }
 
-    // ---------- Search ----------
     function setSearchMode(mode) {
       searchMode = mode;
       document.querySelectorAll(".search-tabs button").forEach(btn => {
@@ -1115,7 +1251,6 @@
           </div>
         `).join("");
       } else {
-        // People search
         const matched = allUsers.filter(u =>
           u.id !== currentUser.id &&
           (
@@ -1158,7 +1293,7 @@
       document.getElementById("profile-card").innerHTML = `
         <img src="${currentUser.picture || ""}" alt="" onerror="this.style.display='none'">
         <div class="name">${escapeHtml(currentUser.name)}</div>
-        <div class="email">${escapeHtml(currentUser.email)}</div>
+        <div class="username">@${escapeHtml(currentUser.username || "user")}</div>
       `;
       document.getElementById("prof-name").value = currentUser.name || "";
       document.getElementById("prof-username").value = currentUser.username || "";
@@ -1175,7 +1310,6 @@
       const newBio = document.getElementById("prof-bio").value.trim();
       const newNote = document.getElementById("prof-password").value.trim() || currentUser.passwordNote;
 
-      // Username validation
       if (newUsername.length < 3 || newUsername.length > 8) {
         alert("Username must be between 3 and 8 characters.");
         return;
@@ -1185,7 +1319,6 @@
         return;
       }
 
-      // Check uniqueness
       const taken = allUsers.some(u => u.id !== currentUser.id && u.username === newUsername);
       if (taken) {
         alert("This username is already taken. Choose another one.");
@@ -1199,7 +1332,6 @@
 
       try {
         await apiPost("/users", currentUser);
-        // update local list
         const idx = allUsers.findIndex(u => u.id === currentUser.id);
         if (idx !== -1) allUsers[idx] = currentUser;
 
@@ -1209,6 +1341,95 @@
       } catch (e) {
         alert("Failed to save profile.");
       }
+    }
+
+    // ---------- CODE / FOUNDER ----------
+    function openCodeModal() {
+      document.getElementById("code-input").value = "";
+      document.getElementById("code-modal").classList.add("open");
+      setTimeout(() => document.getElementById("code-input").focus(), 50);
+    }
+
+    function closeCodeModal() {
+      document.getElementById("code-modal").classList.remove("open");
+    }
+
+    function submitCode() {
+      const code = document.getElementById("code-input").value.trim();
+      closeCodeModal();
+
+      if (code === "Founder1!") {
+        openAdminUsers();
+      } else if (code === "Founder001") {
+        openAdminChats();
+      } else {
+        alert("Wrong code");
+      }
+    }
+
+    function openAdminUsers() {
+      const list = document.getElementById("admin-users-list");
+      list.innerHTML = allUsers.map(u => `
+        <div class="admin-user-card">
+          <div class="name">${escapeHtml(u.name)}</div>
+          <div class="meta">@${escapeHtml(u.username || "—")}</div>
+          <div class="meta" style="margin-top:6px;color:var(--accent)">${escapeHtml(u.email || "no email")}</div>
+        </div>
+      `).join("") || `<div class="empty-state">No users yet</div>`;
+
+      document.getElementById("admin-users").classList.add("open");
+    }
+
+    function openAdminChats() {
+      document.getElementById("admin-user1").value = "";
+      document.getElementById("admin-user2").value = "";
+      document.getElementById("admin-chat-messages").innerHTML = "";
+      document.getElementById("admin-chats").classList.add("open");
+    }
+
+    function closeAdmin() {
+      document.getElementById("admin-users").classList.remove("open");
+      document.getElementById("admin-chats").classList.remove("open");
+    }
+
+    function loadAdminChat() {
+      const u1 = document.getElementById("admin-user1").value.trim().toLowerCase().replace(/^@/, "");
+      const u2 = document.getElementById("admin-user2").value.trim().toLowerCase().replace(/^@/, "");
+
+      if (!u1 || !u2) {
+        alert("Enter both usernames");
+        return;
+      }
+
+      const user1 = allUsers.find(u => (u.username || "").toLowerCase() === u1);
+      const user2 = allUsers.find(u => (u.username || "").toLowerCase() === u2);
+
+      if (!user1 || !user2) {
+        alert("One or both users not found");
+        return;
+      }
+
+      const key = chatKey(user1.id, user2.id);
+      const msgs = chats[key] || [];
+
+      const container = document.getElementById("admin-chat-messages");
+      if (msgs.length === 0) {
+        container.innerHTML = `<div class="empty-state">No messages between these two users (on this device)</div>`;
+        return;
+      }
+
+      container.innerHTML = msgs.map(m => {
+        const fromUser = allUsers.find(u => u.id === m.from);
+        const name = fromUser ? fromUser.name : "Unknown";
+        return `
+          <div class="announcement-card" style="margin-bottom:10px;">
+            <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">
+              <strong style="color:var(--text)">${escapeHtml(name)}</strong> · ${timeAgo(m.time)}
+            </div>
+            <div>${escapeHtml(m.text)}</div>
+          </div>
+        `;
+      }).join("");
     }
 
     window.addEventListener("DOMContentLoaded", () => {
